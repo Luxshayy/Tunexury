@@ -81,7 +81,7 @@ export async function step(vis, theme, frames = 180) {
   T.store.set({ visualizer: vis, theme });
   v.reducedMotion = rm;
   v.stop();
-  v.canvas.style.opacity = '1';
+  v.fade.value = 0;
   let now = performance.now();
   v._last = now;
   for (let i = 0; i < frames; i++) {
@@ -107,4 +107,32 @@ export async function ensurePlaying(seconds = 240) {
   const idx = T.store.get().playlist.findIndex((t) => t.title === 'long-mix');
   if (T.store.get().track?.title !== 'long-mix' || T.player.el.paused) T.player.playAt(idx);
   await wait(1200);
+}
+
+/**
+ * Load real audio from the git-ignored /test-media folder (local copies of real songs)
+ * through the normal upload path. Returns the playlist titles.
+ */
+export async function loadTestMedia(names = ['vocal-song.mp3', 'music.mp3', 'short-clip.mp3', 'alarm.wav', 'chime.wav']) {
+  const files = [];
+  for (const name of names) {
+    const res = await fetch(`/test-media/${name}`);
+    if (!res.ok) continue;
+    const type = name.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
+    files.push(new File([await res.blob()], name, { type }));
+  }
+  dropFiles(files);
+  await wait(2500);
+  return window.__tunexury.store.get().playlist.map((t) => t.title);
+}
+
+/** Play a playlist entry whose title matches `pattern`, optionally from `at` seconds. */
+export async function playTitle(pattern, at = 0) {
+  const T = window.__tunexury;
+  const i = T.store.get().playlist.findIndex((t) => pattern.test(t.title));
+  if (i < 0) throw new Error(`No track matching ${pattern}`);
+  T.player.playAt(i);
+  await wait(1200);
+  if (at) T.player.el.currentTime = at;
+  await wait(800);
 }

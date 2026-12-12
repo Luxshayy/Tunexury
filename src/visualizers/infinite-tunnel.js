@@ -116,7 +116,7 @@ export class InfiniteTunnel {
           float spec = texture2D(uSpectrum, vec2(fx * 0.85 + 0.02, 0.5)).r;
           float n = snoise(vec3(cos(theta) * 1.4, sin(theta) * 1.4, s * 0.06 + uTime * 0.25));
           float r = uRadius * shapeRadius(theta + rot)
-                  * (1.0 + spec * 0.28 * smoothstep(0.0, 6.0, z) + n * (0.04 + uMid * 0.16));
+                  * (1.0 + spec * 0.16 * smoothstep(0.0, 6.0, z) + n * (0.03 + uMid * 0.07));
           float pulse = 0.0;
           for (int i = 0; i < 4; i++) pulse += exp(-pow((z - uPulses[i]) * 0.35, 2.0));
           r *= 1.0 + pulse * uBass * 0.12;

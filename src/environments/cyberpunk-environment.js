@@ -22,7 +22,7 @@ export class CyberpunkEnvironment {
     this.backdrop = createBackdrop(
       /* glsl */ `
       precision highp float;
-      uniform float uTime, uLevel, uGlitch;
+      uniform float uTime, uLevel, uGlitch, uStage;
       uniform vec2 uResolution;
       uniform vec3 uBg, uA, uB, uC;
       varying vec2 vUv;
@@ -32,19 +32,34 @@ export class CyberpunkEnvironment {
         float band = floor(uv.y * 48.0);
         float g = step(0.975, hash21(vec2(band, floor(uTime * 9.0)))) * uGlitch;
         uv.x += g * (hash21(vec2(band, 3.0)) - 0.5) * 0.08;
-        float horizon = 0.42;
-        float dy = uv.y - horizon;
-        vec3 col = mix(uBg, uBg * 0.6, smoothstep(0.0, 0.6, dy));
-        col += uB * exp(-abs(dy) * 16.0) * (0.42 + uLevel * 0.5);
-        col += uA * exp(-abs(dy) * 60.0) * 0.35;
-        float haze = fbm(vec2(uv.x * 3.0 + uTime * 0.02, uv.y * 6.0));
-        col += uB * haze * 0.05 * smoothstep(0.0, 0.25, dy);
+        vec3 col;
+        if (uStage < 0.5) {
+          // Ambient scene: the neon horizon the grid floor runs into.
+          float horizon = 0.42;
+          float dy = uv.y - horizon;
+          col = mix(uBg, uBg * 0.6, smoothstep(0.0, 0.6, dy));
+          col += uB * exp(-abs(dy) * 16.0) * (0.42 + uLevel * 0.5);
+          col += uA * exp(-abs(dy) * 60.0) * 0.35;
+          float haze = fbm(vec2(uv.x * 3.0 + uTime * 0.02, uv.y * 6.0));
+          col += uB * haze * 0.05 * smoothstep(0.0, 0.25, dy);
+        } else {
+          // Behind a visualizer: no horizon crossing the subject. Neon light lives at the
+          // frame edges (magenta floor glow, cyan ceiling spill) and the centre stays dark.
+          col = uBg * 0.75;
+          col += uB * exp(-uv.y * 7.0) * (0.22 + uLevel * 0.2);
+          col += uA * exp(-(1.0 - uv.y) * 9.0) * 0.08;
+          float haze = fbm(vec2(uv.x * 3.0 + uTime * 0.02, uv.y * 4.0));
+          col += uB * haze * 0.035 * exp(-uv.y * 3.0);
+          vec2 c = (vUv - 0.5) * vec2(uResolution.x / uResolution.y, 1.0);
+          col *= 1.0 - 0.35 * smoothstep(0.3, 1.0, length(c)); // keeps the eye on the centre
+        }
         col += uC * g * 0.35;
         col *= 0.93 + 0.07 * sin(gl_FragCoord.y * 1.6);
         gl_FragColor = vec4(col, 1.0);
       }`,
       {
         uGlitch: { value: 0 },
+        uStage: { value: 0 },
         uBg: { value: color('#000') }, uA: { value: color('#fff') }, uB: { value: color('#fff') }, uC: { value: color('#fff') },
       },
     );
@@ -202,11 +217,13 @@ export class CyberpunkEnvironment {
 
   /** Backdrop only: the theme's atmosphere behind an active visualizer. */
   renderBackdrop(renderer) {
+    this.backdrop.material.uniforms.uStage.value = 1;
     renderer.clear();
     renderer.render(this.backdrop.scene, this.backdrop.camera);
   }
 
   render(renderer) {
+    this.backdrop.material.uniforms.uStage.value = 0;
     renderer.clear();
     renderer.render(this.backdrop.scene, this.backdrop.camera);
     renderer.render(this.scene, this.camera);

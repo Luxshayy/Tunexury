@@ -106,13 +106,19 @@
     width: 44px;
     height: 44px;
   }
+  .theme-switch__opt {
+    height: 40px;
+    min-width: 40px;
+    justify-content: center;
+  }
 }
 
 /* ── Mobile ── */
 @media (max-width: 767px) {
   :root {
     --topbar-h: 52px;
-    --player-h: 132px;
+    /* track row 44 + seek 30 + transport 48 + gaps and padding = 148 */
+    --player-h: 150px;
     --mobile-nav-h: 60px;
   }
   .app,
@@ -300,6 +306,31 @@
   }
 }
 
+/* Narrow phones: the top bar holds wordmark, theme switch and two actions. Fullscreen is
+   left to the browser here (iPhone Safari has no element fullscreen), and the theme
+   switch tightens to swatches with 38 px tall targets. */
+@media (max-width: 479px) {
+  .topbar {
+    gap: 6px;
+    padding: 0 4px 0 12px;
+  }
+  .wordmark {
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    padding: 12px 0;
+  }
+  .theme-switch {
+    padding: 2px;
+  }
+  .theme-switch__opt {
+    height: 38px;
+    padding: 0 12px;
+  }
+  #btn-fullscreen {
+    display: none;
+  }
+}
+
 /* Landscape phones: short height. Hide the visualizer bar into the top bar space. */
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
   :root {
@@ -331,6 +362,13 @@
   }
   .mobile-nav {
     display: none;
+  }
+  .theme-switch__opt {
+    height: 36px;
+    padding: 0 11px;
+  }
+  .theme-switch {
+    padding: 2px;
   }
   .topbar__now {
     display: none;

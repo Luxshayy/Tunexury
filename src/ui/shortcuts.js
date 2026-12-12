@@ -2,9 +2,9 @@
  * Keyboard shortcuts. Ignored while typing in inputs, and range sliders keep
  * their native arrow-key behaviour.
  *   Space play/pause · ←/→ seek 5s · M mute · F fullscreen · S settings
- *   L playlist · T next theme · 1–4 visualizations
+ *   L playlist · T next theme · 1–4 visualizations · R record / stop recording
  */
-export function bindShortcuts({ store, player, themes, themeOrder }) {
+export function bindShortcuts({ store, player, themes, themeOrder, capture }) {
   const visIds = ['particles', 'spectrum', 'tunnel', 'fluid'];
 
   document.addEventListener('keydown', (e) => {
@@ -13,6 +13,7 @@ export function bindShortcuts({ store, player, themes, themeOrder }) {
     const tag = t && t.tagName;
     const typing = tag === 'TEXTAREA' || (tag === 'INPUT' && t.type !== 'range') || t?.isContentEditable;
     if (typing) return;
+    if (document.querySelector('dialog[open]')) return; // the preview dialog owns the keyboard
     const onRange = tag === 'INPUT' && t.type === 'range';
     const onButton = tag === 'BUTTON';
 
@@ -43,6 +44,11 @@ export function bindShortcuts({ store, player, themes, themeOrder }) {
       case 'l':
       case 'L':
         store.set({ playlistOpen: !store.get().playlistOpen });
+        break;
+      case 'r':
+      case 'R':
+        if (e.repeat) return;
+        capture?.toggle();
         break;
       case 't':
       case 'T': {

@@ -7,7 +7,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:acceptance": "node scripts/acceptance.mjs",
+    "test:responsive": "node scripts/responsive-audit.mjs",
+    "test:sync": "node scripts/sync-test.mjs",
+    "make:kicks": "node scripts/make-kicks.mjs"
   },
   "dependencies": {
     "@fontsource/manrope": "^5.3.2",

@@ -18,6 +18,7 @@
     'player player player';
   transition: grid-template-columns 320ms var(--ease);
   opacity: 0;
+  overflow: clip;
 }
 
 .app.is-ready {
@@ -97,6 +98,7 @@
   grid-area: stage;
   position: relative;
   overflow: hidden;
+  overflow: clip;
   min-width: 0;
   min-height: 0;
   background: var(--bg);

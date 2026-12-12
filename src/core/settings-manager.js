@@ -1,5 +1,6 @@
 import { THEMES } from '../themes/index.js';
 import { VISUALIZER_IDS, defaultVisSettings, sanitizeVisSettings } from '../visualizers/registry.js';
+import { DEFAULT_CAPTURE, RESOLUTIONS, ASPECTS, FRAME_RATES } from './capture-recorder.js';
 
 const SETTINGS_KEY = 'tunexury:settings:v1';
 const PRESETS_KEY = 'tunexury:presets:v1';
@@ -29,6 +30,7 @@ export function defaultPersisted() {
     visualizer: 'particles',
     visual: { ...DEFAULT_VISUAL },
     vis: defaultVisSettings(),
+    capture: { ...DEFAULT_CAPTURE },
     volume: 0.8,
     repeat: 'off',
     shuffle: false,
@@ -76,6 +78,13 @@ function sanitize(data) {
     trebleGain: clamp(v.trebleGain, 0, 2, 1),
   };
   out.vis = sanitizeVisSettings(out.vis);
+  const c = { ...DEFAULT_CAPTURE, ...(out.capture && typeof out.capture === 'object' ? out.capture : {}) };
+  out.capture = {
+    resolution: RESOLUTIONS.some((r) => r.id === c.resolution) ? c.resolution : DEFAULT_CAPTURE.resolution,
+    aspect: ASPECTS.some((a) => a.id === c.aspect) ? c.aspect : DEFAULT_CAPTURE.aspect,
+    fps: FRAME_RATES.includes(Number(c.fps)) ? Number(c.fps) : DEFAULT_CAPTURE.fps,
+    format: ['auto', 'mp4', 'webm'].includes(c.format) ? c.format : 'auto',
+  };
   out.volume = clamp(out.volume, 0, 1, 0.8);
   if (!['off', 'all', 'one'].includes(out.repeat)) out.repeat = 'off';
   out.shuffle = !!out.shuffle;
@@ -95,10 +104,10 @@ export class SettingsManager {
 
   /** Keep storage in sync with the store (debounced). */
   bind(store) {
-    store.subscribe(['theme', 'palettes', 'visualizer', 'visual', 'vis', 'volume', 'repeat', 'shuffle'], (s) => {
+    store.subscribe(['theme', 'palettes', 'visualizer', 'visual', 'vis', 'capture', 'volume', 'repeat', 'shuffle'], (s) => {
       this.data = sanitize({
         theme: s.theme, palettes: s.palettes, visualizer: s.visualizer,
-        visual: s.visual, vis: s.vis, volume: s.volume, repeat: s.repeat, shuffle: s.shuffle,
+        visual: s.visual, vis: s.vis, capture: s.capture, volume: s.volume, repeat: s.repeat, shuffle: s.shuffle,
       });
       clearTimeout(this._timer);
       this._timer = setTimeout(() => writeJSON(SETTINGS_KEY, this.data), 250);

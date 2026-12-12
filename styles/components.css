@@ -647,6 +647,7 @@
 .text-input:focus-visible {
   outline: none;
   border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent); /* 2 px ring with the border */
 }
 .preset-list {
   margin: 14px 0 16px;
@@ -1114,4 +1115,448 @@
 }
 [data-theme='minimal'] .beat-dot {
   border-color: var(--accent-2);
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Capture Studio
+   Recording red is reserved for recording; every state also carries text.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --rec: #ff4d5e;
+  --rec-rgb: 255, 77, 94;
+}
+
+/* Topbar button: a red dot appears while recording (plus aria-pressed and label). */
+.capture-btn__rec {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rec);
+  box-shadow: 0 0 0 2px var(--bg);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.capture-btn.is-recording {
+  color: var(--text);
+}
+.capture-btn.is-recording .capture-btn__rec {
+  opacity: 1;
+  transform: none;
+  animation: rec-blink 1.4s steps(1, end) infinite;
+}
+.capture-btn[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+@keyframes rec-blink {
+  50% { opacity: 0.35; }
+}
+
+.rec-dot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rec);
+  box-shadow: 0 0 0 3px rgba(var(--rec-rgb), 0.22);
+  animation: rec-blink 1.4s steps(1, end) infinite;
+}
+[data-recording='paused'] .rec-dot {
+  animation: none;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: inset 3px 0 0 var(--rec), inset -3px 0 0 var(--rec);
+}
+[data-recording='exporting'] .rec-dot {
+  animation: none;
+  background: var(--text-dim);
+  box-shadow: none;
+}
+
+/* Panel: a card under the topbar on wide screens, a bottom sheet on phones. */
+/* The primary action stays in view while the options scroll (short screens). */
+.capture__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  box-shadow: 0 -14px 18px 4px var(--bg-raised);
+}
+.capture {
+  position: fixed;
+  top: calc(var(--topbar-h) + 10px);
+  right: 14px;
+  width: min(380px, calc(100vw - 28px));
+  max-height: calc(100dvh - var(--topbar-h) - var(--player-h) - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 20px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.8);
+  z-index: 45;
+  opacity: 0;
+  transform: translateY(-8px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+.capture.is-open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+.capture:focus {
+  outline: none;
+}
+.capture__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 6px 0;
+}
+.capture__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.capture__lede {
+  margin: 0 0 18px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.capture__options .field {
+  margin-bottom: 16px;
+}
+.capture__options.is-locked {
+  opacity: 0.55;
+}
+.capture__options .chip:disabled {
+  cursor: not-allowed;
+}
+.chip__hint {
+  margin-left: 4px;
+  color: var(--text-faint);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.chip[aria-checked='true'] .chip__hint {
+  color: var(--text-dim);
+}
+.capture__summary {
+  margin: 4px 0 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.capture__blocker,
+.capture__unsupported {
+  margin: 0 0 14px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}
+.capture__unsupported {
+  color: var(--danger);
+}
+.btn--record {
+  height: 46px;
+  background: var(--rec);
+  color: #fff;
+  font-size: var(--fs-md);
+}
+.btn--record:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--rec) 86%, white);
+}
+.btn--record:disabled {
+  background: var(--surface-hover);
+  color: var(--text-faint);
+  cursor: not-allowed;
+}
+.capture__live-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.capture__time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+}
+.capture__live-buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+.capture__live-buttons .btn {
+  height: 42px;
+}
+.btn--stop {
+  border-color: rgba(var(--rec-rgb), 0.55);
+}
+.btn--stop:hover:not(:disabled) {
+  background: rgba(var(--rec-rgb), 0.12);
+}
+
+/* Recording HUD: pinned to the top of the stage so it never covers the framed output. */
+.rec-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 4px 0 14px;
+  border: 1px solid rgba(var(--rec-rgb), 0.4);
+  border-radius: 21px;
+  background: rgba(8, 8, 12, 0.78);
+  backdrop-filter: blur(10px);
+  color: #f2f2f6;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8);
+}
+.rec-hud[hidden] {
+  display: none;
+}
+.rec-hud__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.06em;
+}
+.rec-hud__time {
+  min-width: 3.2em;
+  font-variant-numeric: tabular-nums;
+}
+.rec-hud__meta {
+  color: #a9a9b8;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.rec-hud .icon-btn {
+  color: #d6d6e0;
+  border-radius: 50%;
+}
+.rec-hud .icon-btn:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.rec-hud__stop {
+  color: var(--rec) !important;
+}
+
+/* Framed output while recording: the canvas is letterboxed at the export aspect. */
+.stage--framed canvas {
+  inset: auto;
+  outline: 1px solid rgba(var(--rec-rgb), 0.45);
+  outline-offset: 0;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+}
+.stage--framed .stage__veil {
+  display: none;
+}
+[data-recording='paused'] .stage--framed canvas {
+  outline-color: var(--line-strong);
+}
+
+/* Result dialog */
+.capture-result {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 18px 20px 20px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 40px 100px -30px rgba(0, 0, 0, 0.9);
+  overflow: auto;
+}
+.capture-result::backdrop {
+  background: rgba(0, 0, 0, 0.66);
+  backdrop-filter: blur(4px);
+}
+.capture-result__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.capture-result__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+.capture-result__media {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: #000;
+  overflow: hidden;
+}
+.capture-result__media video {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: min(58dvh, 520px);
+  background: #000;
+}
+.capture-result__meta {
+  margin: 12px 0 14px;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.capture-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.capture-result__actions .btn--primary {
+  height: 44px;
+  text-decoration: none;
+}
+.capture-result__actions .btn--quiet {
+  height: 44px;
+}
+.capture-result__hint {
+  margin: 12px 0 0;
+}
+
+/* Phones: bottom sheet, larger targets. */
+@media (max-width: 767px) {
+  .app.capture-open .scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .capture {
+    top: auto;
+    right: 0;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: min(82dvh, 640px);
+    padding: 16px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+    transform: translateY(24px);
+  }
+  .capture .chip {
+    height: 40px;
+  }
+  .rec-hud {
+    top: 8px;
+    height: 44px;
+  }
+  .rec-hud__meta {
+    display: none;
+  }
+  .rec-hud .icon-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .capture-result {
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+  .capture-result__actions .btn {
+    flex: 1 1 140px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot,
+  .capture-btn.is-recording .capture-btn__rec {
+    animation: none;
+  }
+}
+
+/* ── Touch devices: comfortable targets (≥ 40 px) for every control in the sheets ── */
+@media (pointer: coarse) {
+  .chip {
+    height: 40px;
+    padding: 0 14px;
+  }
+  .btn,
+  .text-input {
+    height: 44px;
+  }
+  .switch {
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+  }
+  .switch__knob {
+    width: 22px;
+    height: 22px;
+  }
+  .switch[aria-checked='true'] .switch__knob {
+    transform: translateX(20px);
+  }
+  /* invisible hit area: 48 × 44 */
+  .switch::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+  .segmented button {
+    height: 40px;
+  }
+  .toast__close {
+    width: 40px;
+    height: 40px;
+    margin: -8px -8px -8px 0;
+  }
+  .icon-btn--sm {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .wordmark {
+    padding-block: 12px;
+  }
+}
+
+/* While the recording HUD is up (top centre of the stage), toasts drop below it. */
+.is-recording .toasts {
+  top: calc(var(--topbar-h) + 64px);
+}
+
+/* Phones (portrait and landscape): the recording HUD sits at the bottom of the stage,
+   by the thumb and clear of the centred toasts. */
+@media (max-width: 767px), (max-height: 500px) {
+  .is-recording .toasts {
+    top: calc(var(--topbar-h) + 12px);
+  }
+  .rec-hud {
+    top: auto;
+    bottom: 12px;
+    height: 48px;
+    border-radius: 24px;
+  }
+  .rec-hud .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
 }

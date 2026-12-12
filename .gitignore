@@ -1,6 +1,11 @@
-node_modules/
+﻿node_modules/
 dist/
 .vercel/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# Local test media (never committed)
+test-media/
+
+test-results/

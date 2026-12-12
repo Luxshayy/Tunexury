@@ -28,8 +28,6 @@ export class AudioEngine {
     this.recordDestination = null;
     this.analyzer = null;
     this._analysisOptions = {};
-    this.frequencyData = null; // Uint8Array, frequencyBinCount
-    this.waveformData = null; // Uint8Array, fftSize
     this._volume = 1;
     this._muted = false;
     this._listeners = new Set();
@@ -73,9 +71,6 @@ export class AudioEngine {
     this.source = source;
     this.analyser = analyser;
     this.output = output;
-    this.frequencyData = new Uint8Array(analyser.frequencyBinCount);
-    this.waveformData = new Uint8Array(analyser.fftSize);
-    this.waveformData.fill(128);
     this.analyzer = new AudioAnalyzer(analyser, ctx.sampleRate);
     this.analyzer.setOptions(this._analysisOptions);
 
@@ -116,30 +111,6 @@ export class AudioEngine {
   /** Latest analysis without running a new pass (for UI meters). */
   get analysis() {
     return this.analyzer ? this.analyzer.analysis : null;
-  }
-
-  /** Fills and returns the shared frequency buffer (0–255 per bin). */
-  getFrequencyData() {
-    if (this.analyser) this.analyser.getByteFrequencyData(this.frequencyData);
-    return this.frequencyData;
-  }
-
-  /** Fills and returns the shared time-domain buffer (128 = silence). */
-  getWaveformData() {
-    if (this.analyser) this.analyser.getByteTimeDomainData(this.waveformData);
-    return this.waveformData;
-  }
-
-  /** Overall RMS level 0..1 from the last waveform read. Call getWaveformData() first. */
-  computeLevel() {
-    const data = this.waveformData;
-    if (!data) return 0;
-    let sum = 0;
-    for (let i = 0; i < data.length; i++) {
-      const v = (data[i] - 128) / 128;
-      sum += v * v;
-    }
-    return Math.min(1, Math.sqrt(sum / data.length) * 2.2);
   }
 
   /**

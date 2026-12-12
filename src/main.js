@@ -16,6 +16,8 @@ import { AudioPlayer } from './core/audio-player.js';
 import { SettingsManager } from './core/settings-manager.js';
 import { ThemeManager } from './core/theme-manager.js';
 import { VisualizationManager } from './core/visualization-manager.js';
+import { CaptureRecorder } from './core/capture-recorder.js';
+import { CaptureStudio } from './ui/capture-studio.js';
 import { Notifier } from './ui/notifications.js';
 import { Navigation, isOverlayLayout } from './ui/navigation.js';
 import { PlayerControls } from './ui/player-controls.js';
@@ -52,6 +54,8 @@ function boot() {
     visual: saved.visual,
     vis: saved.vis,
     recording: RecordingState.IDLE,
+    capture: saved.capture,
+    captureOpen: false,
     settingsOpen: !isOverlayLayout(),
     playlistOpen: false,
   });
@@ -74,7 +78,7 @@ function boot() {
   } catch (err) {
     console.error(err);
     store.set({ renderError: 'WebGL is unavailable, so visuals are off. Playback still works.' });
-    viz = { monitor: { fps: 0 }, dispose() {} };
+    viz = { monitor: { fps: 0 }, renderer: null, canvas: null, setOutputSize() {}, dispose() {} };
   }
 
   const app = document.getElementById('app');
@@ -83,7 +87,9 @@ function boot() {
   new Playlist({ root: document.getElementById('playlist'), store, player });
   new SettingsPanel({ root: document.getElementById('settings-body'), store, themes, settings, notify, viz, engine });
   bindUpload({ player, store });
-  bindShortcuts({ store, player, themes, themeOrder: THEME_ORDER });
+  const recorder = new CaptureRecorder({ store, engine, viz, notify });
+  const capture = new CaptureStudio({ store, recorder, notify, settings });
+  bindShortcuts({ store, player, themes, themeOrder: THEME_ORDER, capture });
 
   // Resume audio if the OS/browser suspended the context while we were playing.
   engine.on((type, state) => {
@@ -99,7 +105,7 @@ function boot() {
   });
 
   // Devtools handle for manual testing; stripped from production builds.
-  if (import.meta.env.DEV) window.__tunexury = { store, engine, player, viz };
+  if (import.meta.env.DEV) window.__tunexury = { store, engine, player, viz, recorder, capture };
   requestAnimationFrame(() => app.classList.add('is-ready'));
 }
 

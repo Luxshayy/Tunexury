@@ -15,7 +15,7 @@ export default {
     '--line-strong': 'rgba(255, 255, 255, 0.16)',
     '--text': '#ededea',
     '--text-dim': '#9d9ea3',
-    '--text-faint': '#66676c',
+    '--text-faint': '#83848a', // ≥ 4.6:1 on --bg-raised (WCAG AA)
     '--radius': '6px',
     '--radius-sm': '4px',
     '--canvas-veil': 'radial-gradient(140% 100% at 50% 50%, transparent 60%, rgba(20,21,24,0.55) 100%)',

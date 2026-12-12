@@ -5,6 +5,7 @@ import {
   Volume2, Volume1, VolumeX, ListMusic, SlidersHorizontal, Maximize, Minimize,
   Upload, X, Trash2, Save, RotateCcw, Music, CircleAlert, Info, Check, Plus,
   LoaderCircle, FileAudio,
+  Video, Square, Download, CircleDot,
 } from 'lucide';
 
 // Only the icons we use are imported, so the bundle stays small.
@@ -17,6 +18,7 @@ const ICONS = {
   upload: Upload, x: X, trash: Trash2, save: Save, 'rotate-ccw': RotateCcw, music: Music,
   alert: CircleAlert, info: Info, check: Check, plus: Plus, loader: LoaderCircle,
   'file-audio': FileAudio,
+  video: Video, stop: Square, download: Download, record: CircleDot,
 };
 
 export function icon(name, size = 18) {

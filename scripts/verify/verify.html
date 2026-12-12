@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><title>Exported video verification</title></head>
+<body style="background:#111;color:#ddd;font:14px system-ui">
+<p>Independent verification page. It shares no code with TUNEXURY.</p>
+<script>
+/* global window, document */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function loadVideo(url) {
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = url;
+  document.body.append(v);
+  await new Promise((res, rej) => {
+    v.onloadedmetadata = res;
+    v.onerror = () => rej(new Error(`Video failed to load: code ${v.error && v.error.code}`));
+  });
+  let duration = v.duration;
+  const reportedDuration = duration;
+  if (!Number.isFinite(duration)) {
+    v.currentTime = 1e9;
+    await new Promise((r) => (v.onseeked = r));
+    duration = v.duration;
+    v.currentTime = 0;
+    await new Promise((r) => (v.onseeked = r));
+  }
+  return { v, duration, reportedDuration };
+}
+
+/** Play through once, sampling every presented frame (mediaTime + mean luminance). */
+async function sampleFrames(v) {
+  const c = document.createElement('canvas');
+  c.width = 96;
+  c.height = 54;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  const frames = [];
+  await new Promise((resolve) => {
+    const onFrame = (now, meta) => {
+      g.drawImage(v, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      let sq = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+        sum += l;
+        sq += l * l;
+      }
+      const n = d.length / 4;
+      const mean = sum / n;
+      frames.push({ t: meta.mediaTime, mean, std: Math.sqrt(Math.max(0, sq / n - mean * mean)) });
+      if (!v.ended) v.requestVideoFrameCallback(onFrame);
+    };
+    v.requestVideoFrameCallback(onFrame);
+    v.onended = () => setTimeout(resolve, 100);
+    v.play();
+  });
+  return frames;
+}
+
+async function snapshots(v, times) {
+  const c = document.createElement('canvas');
+  const scale = Math.min(1, 480 / Math.max(v.videoWidth, v.videoHeight));
+  c.width = Math.round(v.videoWidth * scale);
+  c.height = Math.round(v.videoHeight * scale);
+  const g = c.getContext('2d');
+  const out = [];
+  for (const t of times) {
+    v.currentTime = t;
+    await new Promise((r) => (v.onseeked = r));
+    await sleep(60);
+    g.drawImage(v, 0, 0, c.width, c.height);
+    out.push({ t, png: c.toDataURL('image/png') });
+  }
+  return out;
+}
+
+async function decode(url) {
+  const ab = await (await fetch(url)).arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 1, 48000);
+  return ctx.decodeAudioData(ab);
+}
+
+function mono(buf) {
+  const out = new Float32Array(buf.length);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch);
+    for (let i = 0; i < d.length; i++) out[i] += d[i] / buf.numberOfChannels;
+  }
+  return out;
+}
+
+function downsample(x, from, to) {
+  const k = Math.round(from / to);
+  const out = new Float32Array(Math.floor(x.length / k));
+  for (let i = 0; i < out.length; i++) {
+    let s = 0;
+    for (let j = 0; j < k; j++) s += x[i * k + j];
+    out[i] = s / k;
+  }
+  return out;
+}
+
+/** Normalised cross-correlation of `seg` against `ref` at lags [lo, hi]. */
+function bestMatch(seg, ref, lo, hi) {
+  let segE = 0;
+  for (const s of seg) segE += s * s;
+  let best = { lag: 0, ncc: -1 };
+  for (let lag = lo; lag <= hi; lag++) {
+    if (lag < 0 || lag + seg.length > ref.length) continue;
+    let dot = 0;
+    let e = 0;
+    for (let i = 0; i < seg.length; i++) {
+      const r = ref[lag + i];
+      dot += seg[i] * r;
+      e += r * r;
+    }
+    const ncc = dot / Math.sqrt(segE * e + 1e-12);
+    if (ncc > best.ncc) best = { lag, ncc };
+  }
+  return best;
+}
+
+/** Positive change of a series resampled on a 10 ms grid. */
+function onsetCurve(times, values, duration, step = 0.01) {
+  const n = Math.floor(duration / step);
+  const grid = new Float32Array(n);
+  let j = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i * step;
+    while (j < times.length - 2 && times[j + 1] < t) j++;
+    const a = times[j];
+    const b = times[j + 1] ?? a;
+    const f = b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 0;
+    grid[i] = values[j] + ((values[j + 1] ?? values[j]) - values[j]) * f;
+  }
+  const out = new Float32Array(n);
+  for (let i = 1; i < n; i++) out[i] = Math.max(0, grid[i] - grid[i - 1]);
+  return out;
+}
+
+function lagOf(a, b, maxLag) {
+  // returns the lag (in samples) by which b follows a
+  let best = { lag: 0, r: -Infinity };
+  const mean = (x) => x.reduce((s, v) => s + v, 0) / x.length;
+  const ma = mean(a);
+  const mb = mean(b);
+  for (let lag = -maxLag; lag <= maxLag; lag++) {
+    let s = 0;
+    let ea = 0;
+    let eb = 0;
+    for (let i = Math.max(0, -lag); i < a.length && i + lag < b.length; i++) {
+      const x = a[i] - ma;
+      const y = b[i + lag] - mb;
+      s += x * y;
+      ea += x * x;
+      eb += y * y;
+    }
+    const r = s / Math.sqrt(ea * eb + 1e-12);
+    if (r > best.r) best = { lag, r };
+  }
+  return best;
+}
+
+window.verify = async ({ file, source, sourceStart, maxLagMs = 400 }) => {
+  const report = { file };
+  const { v, duration, reportedDuration } = await loadVideo(file);
+  report.video = { width: v.videoWidth, height: v.videoHeight, duration, reportedDuration: Number.isFinite(reportedDuration) ? reportedDuration : String(reportedDuration) };
+
+  report.snapshots = await snapshots(v, [0.3, duration * 0.25, duration * 0.5, duration * 0.75, Math.max(0.3, duration - 0.4)]);
+  v.currentTime = 0;
+  await new Promise((r) => (v.onseeked = r));
+  const frames = await sampleFrames(v);
+  const nonBlack = frames.filter((f) => f.mean > 6 || f.std > 6).length;
+  const span = frames.length > 1 ? frames[frames.length - 1].t - frames[0].t : 0;
+  report.frames = {
+    sampled: frames.length,
+    effectiveFps: span ? +(frames.length / span).toFixed(1) : 0,
+    nonBlackRatio: +(nonBlack / Math.max(1, frames.length)).toFixed(3),
+    meanLuma: +(frames.reduce((s, f) => s + f.mean, 0) / Math.max(1, frames.length)).toFixed(1),
+    lumaRange: frames.length ? [+Math.min(...frames.map((f) => f.mean)).toFixed(1), +Math.max(...frames.map((f) => f.mean)).toFixed(1)] : null,
+  };
+
+  // Audio track
+  const audio = await decode(file);
+  const m = mono(audio);
+  let sq = 0;
+  let peak = 0;
+  for (const s of m) {
+    sq += s * s;
+    peak = Math.max(peak, Math.abs(s));
+  }
+  report.audio = { sampleRate: audio.sampleRate, channels: audio.numberOfChannels, duration: +audio.duration.toFixed(3), rmsDb: +(10 * Math.log10(sq / m.length + 1e-12)).toFixed(1), peak: +peak.toFixed(3) };
+  report.avLengthDiff = +(audio.duration - duration).toFixed(3);
+
+  // Is this the real song, at the right place?
+  if (source) {
+    const src = await decode(source);
+    const rate = 4000;
+    const rec = downsample(m, audio.sampleRate, rate);
+    const ref = downsample(mono(src), src.sampleRate, rate);
+    const segStart = Math.min(2, Math.max(0, audio.duration - 4));
+    const seg = rec.subarray(Math.round(segStart * rate), Math.round((segStart + 3) * rate));
+    const expected = (sourceStart + segStart) * rate;
+    const match = bestMatch(seg, ref, Math.round(expected - 2 * rate), Math.round(expected + 2 * rate));
+    // Second match near the end: a difference from the first means audio drift or dropouts.
+    const endStart = Math.max(segStart, audio.duration - 3.2);
+    const seg2 = rec.subarray(Math.round(endStart * rate), Math.round((endStart + 3) * rate));
+    const exp2 = (match.lag / rate - segStart + endStart) * rate;
+    // Window reaches 5 s ahead, so a paused stretch (song kept playing, recording didn't) is found.
+    const match2 = bestMatch(seg2, ref, Math.round(exp2 - 1 * rate), Math.round(exp2 + 5 * rate));
+    report.sourceMatch = {
+      ncc: +match.ncc.toFixed(3),
+      driftMs: Math.round(((match2.lag - exp2) / rate) * 1000),
+      nccEnd: +match2.ncc.toFixed(3),
+      sourceTime: +(match.lag / rate - segStart).toFixed(3),
+      expectedSourceTime: sourceStart,
+    };
+  }
+
+  // A/V sync: lag between audio onsets (low band) and visual brightness changes.
+  const hop = Math.round(audio.sampleRate * 0.01);
+  const lpTimes = [];
+  const lpVals = [];
+  let lp = 0;
+  const alpha = 1 - Math.exp((-2 * Math.PI * 180) / audio.sampleRate);
+  let acc = 0;
+  for (let i = 0; i < m.length; i++) {
+    lp += (m[i] - lp) * alpha;
+    acc += lp * lp;
+    if ((i + 1) % hop === 0) {
+      lpTimes.push((i + 1 - hop / 2) / audio.sampleRate);
+      lpVals.push(Math.sqrt(acc / hop));
+      acc = 0;
+    }
+  }
+  const dur = Math.min(duration, audio.duration);
+  const aOn = onsetCurve(lpTimes, lpVals, dur);
+  const vOn = onsetCurve(frames.map((f) => f.t), frames.map((f) => f.mean), dur);
+  const sync = lagOf(aOn, vOn, Math.round(maxLagMs / 10));
+  report.sync = { visualLagMs: sync.lag * 10, correlation: +sync.r.toFixed(3) };
+  return report;
+};
+document.title = 'ready';
+</script>
+</body>
+</html>

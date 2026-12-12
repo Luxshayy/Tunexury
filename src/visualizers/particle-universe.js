@@ -137,12 +137,12 @@ export class ParticleUniverse {
         uBass: { value: 0 }, uMid: { value: 0 }, uTreble: { value: 0 },
         uBeat: { value: 0 }, uBeatRadius: { value: 0 },
         uMouse: { value: new THREE.Vector3(999, 999, 999) }, uMouseStrength: { value: 0 },
-        uPixelRatio: { value: 1 }, uSize: { value: 1 },
+        uScale: { value: 1 }, uSize: { value: 1 },
         uSprite: { value: 0 }, uGlow: { value: 1 }, uGlitch: { value: 0 }, uAlpha: { value: 1 },
         ...paletteUniforms(),
       },
       vertexShader: /* glsl */ `
-        uniform float uTime, uBass, uMid, uTreble, uBeat, uBeatRadius, uMouseStrength, uPixelRatio, uSize, uGlitch;
+        uniform float uTime, uBass, uMid, uTreble, uBeat, uBeatRadius, uMouseStrength, uScale, uSize, uGlitch;
         uniform vec4 uWeights;
         uniform vec3 uMouse, uPrimary, uSecondary, uHighlight;
         attribute vec3 aSpiral, aWave, aScatter;
@@ -197,7 +197,7 @@ export class ParticleUniverse {
           }
 
           float size = uSize * (0.55 + aRand.x * 0.9) * (1.0 + uTreble * 0.7 * aRand.y) * (1.0 + shell * 1.4);
-          gl_PointSize = size * uPixelRatio * (34.0 / -mv.z);
+          gl_PointSize = max(1.0, size * uScale * (34.0 / -mv.z));
 
           float radial = clamp(d / 8.0, 0.0, 1.0);
           vec3 col = mix(uSecondary, uPrimary, smoothstep(0.1, 0.9, radial + (aRand.z - 0.5) * 0.4));
@@ -289,7 +289,10 @@ export class ParticleUniverse {
     this.aspect = width / height;
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
-    this.material.uniforms.uPixelRatio.value = pixelRatio;
+    // Points scale with the formation (which spans the canvas's short side), not with the
+    // device pixel ratio: the same density and exposure at every screen size, and an export
+    // renders exactly like the preview. Reference: a 1000 px short side.
+    this.material.uniforms.uScale.value = (Math.min(width, height) * pixelRatio) / 1000;
     this.trailTarget.setSize(Math.round(width * pixelRatio), Math.round(height * pixelRatio));
     this.trailsReady = false;
   }

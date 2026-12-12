@@ -41,6 +41,7 @@ export class VisualizationManager {
   constructor({ canvas, store, engine, notify }) {
     this.canvas = canvas;
     this.stage = canvas.parentElement;
+    this.app = document.getElementById('app');
     this.store = store;
     this.engine = engine;
     this.notify = notify;
@@ -63,7 +64,13 @@ export class VisualizationManager {
       sensitivity: 1, speed: 1, reducedMotion: this.reducedMotion.matches,
     };
 
+    this._output = null; // fixed export size while recording, else null (fill the stage)
+    // Graceful degradation: render-resolution scale lowered when frames run long (see _govern).
+    this._dynScale = 1;
+    this._gov = { sum: 0, n: 0, start: 0, lastDrop: -1e9, bounced: false };
+    this.fade = { value: 0 }; // in-canvas crossfade, so recordings capture transitions too
     this._createRenderer();
+    this._createFadeOverlay();
     this._bindEvents();
     this._syncAnalysisOptions(store.get().visual);
 
@@ -81,7 +88,11 @@ export class VisualizationManager {
       this._syncAnalysisOptions(s.visual);
       const q = s.visual.quality !== prev.visual.quality;
       const d = s.visual.density !== prev.visual.density;
-      if (q) this.resize();
+      if (q) {
+        this._dynScale = 1; // a preset the user picks starts at full resolution again
+        this._gov.bounced = false;
+        this.resize();
+      }
       if (q || d) this._scheduleRebuild();
     });
     store.subscribe(['vis'], (s) => this.visualizer?.setSettings(s.vis[this.visualizerId]));
@@ -119,6 +130,25 @@ export class VisualizationManager {
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 1);
+  }
+
+  /** A full-screen quad in the theme's background colour, drawn over the frame during swaps. */
+  _createFadeOverlay() {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+    this._fadeMaterial = new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color() }, uOpacity: { value: 0 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform vec3 uColor; uniform float uOpacity; void main() { gl_FragColor = vec4(uColor, uOpacity); }',
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geometry, this._fadeMaterial);
+    mesh.frustumCulled = false;
+    this._fadeScene = new THREE.Scene();
+    this._fadeScene.add(mesh);
+    this._fadeCamera = new THREE.Camera();
   }
 
   _particleBudget() {
@@ -193,28 +223,68 @@ export class VisualizationManager {
     // swap (e.g. theme + visualizer changing together, or rapid switching).
     this._pendingSwaps ??= new Map();
     this._pendingSwaps.set(key, swap); // latest swap per kind wins
-    gsap.killTweensOf(this.canvas);
-    gsap.to(this.canvas, {
-      opacity: 0, duration: 0.18, ease: 'power2.in',
+    gsap.killTweensOf(this.fade);
+    gsap.to(this.fade, {
+      value: 1, duration: 0.18, ease: 'power2.in',
       onComplete: () => {
         const swaps = [...this._pendingSwaps.values()];
         this._pendingSwaps.clear();
         swaps.forEach((fn) => fn());
-        gsap.to(this.canvas, { opacity: 1, duration: 0.45, ease: 'power2.out' });
+        gsap.to(this.fade, { value: 0, duration: 0.45, ease: 'power2.out' });
       },
     });
   }
 
+  /**
+   * Fix the drawing buffer to an exact export size (Capture Studio), or pass null to fill
+   * the stage again. The canvas is letterboxed in the stage, centred, at the largest size
+   * that fits, so the visible frame is exactly what gets recorded, with no stretching.
+   */
+  setOutputSize(size) {
+    this._output = size ? { width: size.width, height: size.height } : null;
+    this.app?.classList.toggle('is-framed', !!size);
+    this.stage.classList.toggle('stage--framed', !!size);
+    this.resize();
+  }
+
+  get outputSize() {
+    return this._output;
+  }
+
   resize() {
+    if (this._output) return this._resizeFramed();
+    const style = this.canvas.style;
+    style.width = style.height = style.left = style.top = '';
     const width = Math.max(1, this.stage.clientWidth);
     const height = Math.max(1, this.stage.clientHeight);
     const maxRatio = QUALITY_PRESETS[this.store.get().visual.quality].maxPixelRatio;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, maxRatio);
+    const pixelRatio = Math.max(0.75, Math.min(window.devicePixelRatio || 1, maxRatio) * this._dynScale);
     this._size = { width, height, pixelRatio };
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
     this.environment?.resize(width, height, pixelRatio);
     this.visualizer?.resize(width, height, pixelRatio);
+  }
+
+  _resizeFramed() {
+    const { width, height } = this._output;
+    const sw = Math.max(1, this.stage.clientWidth);
+    const sh = Math.max(1, this.stage.clientHeight);
+    const pad = Math.min(24, sw * 0.04, sh * 0.04);
+    const scale = Math.min((sw - pad * 2) / width, (sh - pad * 2) / height);
+    const cw = Math.round(width * scale);
+    const ch = Math.round(height * scale);
+    const style = this.canvas.style;
+    style.width = `${cw}px`;
+    style.height = `${ch}px`;
+    style.left = `${Math.round((sw - cw) / 2)}px`;
+    style.top = `${Math.round((sh - ch) / 2)}px`;
+    // Exact pixel size: the recording is rendered natively, not scaled afterwards.
+    this._size = { width, height, pixelRatio: 1 };
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(width, height, false);
+    this.environment?.resize(width, height, 1);
+    this.visualizer?.resize(width, height, 1);
   }
 
   _bindEvents() {
@@ -274,6 +344,45 @@ export class VisualizationManager {
     });
   }
 
+  /**
+   * Frame-time governor. Over 3 s windows: if frames average > 24 ms (< ~42 fps), the render
+   * resolution drops one step (−25 %, never below 0.75 px ratio); if they hold at vsync
+   * (< 18 ms) for 20 s after a drop, it steps back up once. A step back that has to be undone
+   * again locks the scale, so it never oscillates. Off while recording: the export size is fixed.
+   */
+  _govern(now, frameMs) {
+    const g = this._gov;
+    if (this._output || document.hidden || frameMs > 250 || !(frameMs > 0)) {
+      g.sum = g.n = 0;
+      g.start = now;
+      return;
+    }
+    g.sum += frameMs;
+    g.n += 1;
+    if (now - g.start < 3000) return;
+    const avg = g.sum / g.n;
+    g.sum = g.n = 0;
+    g.start = now;
+    const base = Math.min(window.devicePixelRatio || 1, QUALITY_PRESETS[this.store.get().visual.quality].maxPixelRatio);
+    if (avg > 24 && base * this._dynScale > 0.75 + 1e-3) {
+      if (now - g.lastDrop < 12000 && this._dynScale < 1) g.bounced = g.bounced || g.raised;
+      g.raised = false;
+      this._dynScale = Math.max(0.75 / base, this._dynScale - 0.25);
+      g.lastDrop = now;
+      this.resize();
+    } else if (avg < 18 && this._dynScale < 1 && !g.bounced && now - g.lastDrop > 20000) {
+      this._dynScale = Math.min(1, this._dynScale + 0.25);
+      g.raised = true;
+      g.lastDrop = now - 8000; // a drop within the next ~4 s marks this as a bounce
+      this.resize();
+    }
+  }
+
+  /** Current render-resolution scale from the governor (1 = the preset's full resolution). */
+  get resolutionScale() {
+    return this._dynScale;
+  }
+
   start() {
     if (this._running || document.hidden) return;
     this._running = true;
@@ -292,6 +401,7 @@ export class VisualizationManager {
 
     const f = this.frame;
     const s = this.store.get();
+    this._govern(now, now - this._last);
     const delta = Math.min(0.05, (now - this._last) / 1000);
     this._last = now;
 
@@ -321,6 +431,12 @@ export class VisualizationManager {
       this.visualizer.update(f);
       this.visualizer.render(this.renderer);
     }
+    if (this.fade.value > 0.002) {
+      const s2 = this.store.get();
+      this._fadeMaterial.uniforms.uColor.value.set(getPalette(s2.theme, s2.palettes[s2.theme]).background);
+      this._fadeMaterial.uniforms.uOpacity.value = this.fade.value;
+      this.renderer.render(this._fadeScene, this._fadeCamera);
+    }
     f.dragX = 0;
     f.dragY = 0;
     this.monitor.sample(now);
@@ -334,6 +450,8 @@ export class VisualizationManager {
     window.removeEventListener('pointerup', this._onPointerUp);
     this.environment?.dispose();
     this.visualizer?.dispose();
+    this._fadeMaterial?.dispose();
+    this._fadeScene?.children[0]?.geometry.dispose();
     this.renderer.dispose();
   }
 }

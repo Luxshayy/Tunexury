@@ -30,6 +30,7 @@ const MAX_DB = -12;
 // Gates sit around -66 dB; MIN_RANGE stops faint content being inflated to full scale.
 const BAND_GATE = { bass: 0.3, mid: 0.3, treble: 0.25 };
 const MIN_RANGE = 0.3;
+const FLOOR_HEADROOM = 0.08; // ≈ 6 dB: the narrowest window a band is normalised over
 const ONSET_HISTORY = 48; // enough for the 120 ms look-back at 240 fps
 const ONSET_WINDOW = 0.12; // seconds
 const ONSET_MIN_RISE = 0.07; // ≈ 5.5 dB
@@ -78,6 +79,8 @@ export class AudioAnalyzer {
 
     // Slow automatic gain per band so quiet and loud masters both drive visuals well.
     this.agc = { level: 0.2, bass: 0.6, mid: 0.5, treble: 0.4, transient: 0.05 };
+    this.floor = { bass: 0, mid: 0, treble: 0 };
+    this.warm = 0; // seconds of playback since the last pause / track start
 
     this.analysis = {
       level: 0, bass: 0, mid: 0, treble: 0,
@@ -102,6 +105,7 @@ export class AudioAnalyzer {
     const a = this.analysis;
     const o = this.options;
     this.clock += dt;
+    this.warm = active ? this.warm + dt : 0;
     a.beat = false;
 
     if (active) {
@@ -227,18 +231,22 @@ export class AudioAnalyzer {
     const sorted = Array.from(this.intervals.subarray(0, this.intervalCount)).sort((x, y) => x - y);
     const median = sorted[sorted.length >> 1];
     let bpm = 60 / median;
-    while (bpm < 70) bpm *= 2;
-    while (bpm > 180) bpm /= 2;
+    // Fold into one octave (78–156) so half/double-time readings don't flip between sections.
+    while (bpm < 78) bpm *= 2;
+    while (bpm > 156) bpm /= 2;
     return Math.round(bpm);
   }
 
   /**
    * Normalisation.
    *  level / transient: divide by a running peak (rises instantly, falls over ~6 s).
-   *  bands: an absolute noise gate (≈ -75 dB on the analyser scale) sets the floor, and
-   *  the running peak sets the ceiling, never closer than MIN_RANGE above the gate.
-   *  A band with no content therefore stays at 0 (bands are independent), while quiet
-   *  masters still reach full scale. A 1.4 power curve adds contrast.
+   *  bands (values on the analyser's dB scale, 1 unit = 78 dB):
+   *   - ceiling: running peak, rises instantly, relaxes over ~6 s;
+   *   - floor: tracks the band's recent low envelope (falls fast, rises over ~3 s),
+   *     clamped between the absolute noise gate and ceiling − FLOOR_HEADROOM (≈6 dB).
+   *  Real mixes sit within a few dB of their own peak, so the adaptive floor is what
+   *  gives the visuals real dynamics. The headroom clamp keeps a sustained tone at full
+   *  scale, and the gate keeps an empty band at 0 (bands stay independent).
    */
   _gain(key, value, dt) {
     const decay = Math.exp(-dt / 6);
@@ -247,9 +255,16 @@ export class AudioAnalyzer {
       return value / this.agc[key];
     }
     const gate = BAND_GATE[key];
-    this.agc[key] = Math.max(value, this.agc[key] * decay, gate + MIN_RANGE);
-    const norm = Math.max(0, value - gate) / (this.agc[key] - gate);
-    return Math.pow(norm, 1.4);
+    const peak = (this.agc[key] = Math.max(value, this.agc[key] * decay, gate + MIN_RANGE));
+    let floor = this.floor[key];
+    // Rises slowly in steady playback; settles fast in the first 2 s after a start, so a
+    // song's opening isn't normalised against the silence before it (everything maxed out).
+    const rise = this.warm < 2 ? 0.35 : 3;
+    floor = value < floor ? floor + (value - floor) * (1 - Math.exp(-dt / 0.25)) : floor + (value - floor) * (1 - Math.exp(-dt / rise));
+    this.floor[key] = floor;
+    const effFloor = Math.min(Math.max(floor, gate), peak - FLOOR_HEADROOM);
+    const norm = Math.max(0, value - effFloor) / (peak - effFloor);
+    return Math.pow(Math.min(1, norm), 1.35);
   }
 
   /** Total power in a bin range, back on the analyser's 0..1 dB scale (tones count fully). */
