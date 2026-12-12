@@ -1,0 +1,414 @@
+/* ─────────────────────────────────────────────────────────────
+   Responsive layouts
+   ≥1180  desktop studio: docked settings panel
+   768–1179 tablet: icon rail, floating settings panel, compact player
+   <768   mobile: full-bleed stage, bottom visualizer bar, sheets
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Narrow desktop: tighten the sidebar ── */
+@media (max-width: 1440px) {
+  :root {
+    --sidebar-w: 216px;
+  }
+}
+
+/* ── Tablet and below: settings float over the stage ── */
+@media (max-width: 1179px) {
+  :root {
+    --sidebar-w: 76px;
+  }
+  .app,
+  .app.settings-open {
+    grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 0;
+  }
+  .panel {
+    position: fixed;
+    top: calc(var(--topbar-h) + 10px);
+    right: 10px;
+    bottom: calc(var(--player-h) + 10px);
+    width: min(var(--panel-w), calc(100vw - 20px));
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.75);
+    z-index: 40;
+    transform: translateX(calc(100% + 20px));
+    visibility: hidden;
+    transition: transform 300ms var(--ease), visibility 0s linear 300ms;
+  }
+  .app.settings-open .panel {
+    transform: none;
+    visibility: visible;
+    transition: transform 300ms var(--ease);
+  }
+  .panel__head,
+  .panel__body {
+    min-width: 0;
+  }
+  .app.has-scrim .scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* Icon rail */
+  .sidebar {
+    padding: 12px 10px;
+    align-items: center;
+  }
+  .vis-list {
+    width: 100%;
+  }
+  .vis-item {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 4px 10px;
+  }
+  .vis-item__blurb {
+    display: none;
+  }
+  .vis-item__name {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .sidebar__add {
+    width: 48px;
+    height: 48px;
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar__add span {
+    display: none;
+  }
+  [data-theme='cyberpunk'] .vis-item.is-active {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .theme-switch__name {
+    display: none;
+  }
+  .theme-switch__opt {
+    padding: 0 9px;
+  }
+
+  .player {
+    grid-template-columns: minmax(150px, 1fr) minmax(280px, 1.5fr) auto;
+    gap: 16px;
+  }
+  .volume {
+    width: 120px;
+  }
+}
+
+@media (max-width: 1179px) and (pointer: coarse) {
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ── Mobile ── */
+@media (max-width: 767px) {
+  :root {
+    --topbar-h: 52px;
+    --player-h: 132px;
+    --mobile-nav-h: 60px;
+  }
+  .app,
+  .app.settings-open,
+  .app.is-fullscreen,
+  .app.is-fullscreen.settings-open {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--mobile-nav-h) calc(var(--player-h) + env(safe-area-inset-bottom));
+    grid-template-areas:
+      'top'
+      'stage'
+      'mnav'
+      'player';
+  }
+  .sidebar {
+    display: none;
+  }
+  .topbar {
+    gap: 10px;
+    padding: 0 6px 0 16px;
+  }
+  .wordmark {
+    font-size: 0.8125rem;
+    letter-spacing: 0.2em;
+    margin-right: 0;
+  }
+  .topbar__now {
+    display: none;
+  }
+  .theme-switch {
+    margin-left: auto;
+  }
+  .theme-switch__opt {
+    height: 32px;
+    padding: 0 10px;
+  }
+  .topbar__actions {
+    gap: 0;
+  }
+
+  .mobile-nav {
+    grid-area: mnav;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .mobile-nav__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--text-faint);
+    font-size: 11px;
+    font-weight: 600;
+    transition: color var(--dur) var(--ease);
+  }
+  .mobile-nav__item.is-active {
+    color: var(--text);
+  }
+  .mobile-nav__item.is-active svg {
+    color: var(--accent);
+  }
+  [data-theme='minimal'] .mobile-nav__item.is-active svg {
+    color: var(--accent-2);
+  }
+
+  /* Settings + playlist become bottom sheets */
+  .panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 82dvh;
+    height: 82dvh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-width: 1px 0 0;
+    transform: translateY(100%);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .playlist {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 78dvh;
+    border-radius: var(--radius) var(--radius) 0 0;
+    border-width: 1px 0 0;
+    transform: translateY(24px);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .playlist__volume {
+    display: flex;
+  }
+  .panel__head::before,
+  .playlist__head::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    margin-left: -18px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+
+  /* Player: info row on top, transport row below */
+  .player {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      'track right'
+      'center center';
+    align-content: center;
+    gap: 6px 8px;
+    padding: 10px 12px calc(8px + env(safe-area-inset-bottom));
+  }
+  .player__track {
+    grid-area: track;
+  }
+  .player__center {
+    grid-area: center;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+  .player__right {
+    grid-area: right;
+  }
+  .volume {
+    display: none;
+  }
+  .art {
+    width: 42px;
+    height: 42px;
+  }
+  .timeline {
+    max-width: none;
+  }
+  .transport {
+    gap: 14px;
+  }
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .icon-btn--sm {
+    width: 40px;
+    height: 40px;
+  }
+  .play-btn {
+    width: 48px;
+    height: 48px;
+  }
+  .range {
+    height: 30px;
+  }
+  .range--seek::-webkit-slider-thumb {
+    transform: scale(1);
+  }
+
+  .empty {
+    left: 20px;
+    right: 20px;
+    bottom: 28px;
+  }
+  .empty__copy {
+    font-size: var(--fs-base);
+    margin-bottom: 22px;
+  }
+  .btn--primary {
+    width: 100%;
+  }
+  .stage__note {
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    max-width: none;
+    font-size: var(--fs-xs);
+  }
+  .toasts {
+    top: calc(var(--topbar-h) + 8px);
+  }
+}
+
+/* Landscape phones: short height. Hide the visualizer bar into the top bar space. */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 1000px) {
+  :root {
+    --topbar-h: 46px;
+    --player-h: 64px;
+  }
+  .app,
+  .app.settings-open {
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-rows: var(--topbar-h) minmax(0, 1fr) var(--player-h);
+    grid-template-areas:
+      'top top'
+      'side stage'
+      'player player';
+  }
+  .sidebar {
+    display: flex;
+    padding: 6px;
+    overflow-y: auto;
+  }
+  .vis-item {
+    padding: 8px 2px;
+  }
+  .vis-item__name {
+    display: none;
+  }
+  .sidebar__add {
+    display: none;
+  }
+  .mobile-nav {
+    display: none;
+  }
+  .topbar__now {
+    display: none;
+  }
+  .player {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr;
+    grid-template-areas: 'track center right';
+    padding: 6px 10px;
+  }
+  .player__center {
+    flex-direction: row;
+  }
+  .timeline {
+    display: none;
+  }
+  .player__progress-line {
+    display: block;
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 2px;
+  }
+  .player__progress-line span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left;
+    transform: scaleX(0);
+  }
+  .art {
+    width: 38px;
+    height: 38px;
+  }
+  .empty {
+    bottom: 16px;
+  }
+  .empty__title {
+    font-size: 1.75rem;
+    margin-bottom: 8px;
+  }
+  .empty__copy {
+    display: none;
+  }
+  .btn--primary {
+    width: auto;
+  }
+  .panel {
+    top: 8px;
+    bottom: 8px;
+    right: 8px;
+    left: auto;
+    width: min(360px, 60vw);
+    height: auto;
+    max-height: none;
+    border-radius: var(--radius);
+    border-width: 1px;
+    transform: translateX(calc(100% + 20px));
+  }
+  .playlist {
+    left: auto;
+    right: 8px;
+    bottom: calc(var(--player-h) + 8px);
+    width: min(400px, 70vw);
+    max-height: calc(100dvh - var(--player-h) - 16px);
+    border-radius: var(--radius);
+    border-width: 1px;
+  }
+  .playlist__volume {
+    display: flex;
+  }
+}
+
+@media (max-width: 767px) {
+  .panel__head,
+  .playlist__head {
+    position: relative;
+    padding-top: 20px;
+  }
+}

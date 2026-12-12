@@ -1,0 +1,108 @@
+/* ─────────────────────────────────────────────────────────────
+   Theme personalities beyond colour tokens.
+   Cosmic: soft light and roundness. Cyberpunk: hard edges and
+   signal lines. Minimal Luxury: no glow, hairlines, solid ivory.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Cosmic ── */
+[data-theme='cosmic'] .play-btn {
+  background: var(--accent-3);
+  box-shadow: 0 0 0 0 rgba(var(--accent-rgb), 0.5);
+}
+[data-theme='cosmic'] .play-btn.is-playing {
+  box-shadow: 0 0 24px -2px rgba(var(--accent-rgb), 0.55);
+}
+[data-theme='cosmic'] .vis-item.is-active {
+  background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.03));
+}
+[data-theme='cosmic'] .empty__title {
+  background: linear-gradient(180deg, var(--text) 30%, var(--accent-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ── Cyberpunk ── */
+[data-theme='cyberpunk'] .wordmark {
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(var(--accent-rgb), 0.45);
+}
+[data-theme='cyberpunk'] .vis-item.is-active {
+  background: rgba(var(--accent-rgb), 0.07);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+[data-theme='cyberpunk'] .play-btn {
+  border-radius: 0;
+  background: var(--accent);
+  color: #05060a;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+}
+[data-theme='cyberpunk'] .btn--primary {
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  color: #05060a;
+}
+[data-theme='cyberpunk'] .status-chip {
+  border-radius: 2px;
+}
+[data-theme='cyberpunk'] .status-chip[data-status='playing'] {
+  box-shadow: inset 0 0 12px -6px var(--accent);
+}
+[data-theme='cyberpunk'] .player {
+  border-top-color: rgba(var(--accent-2-rgb), 0.35);
+}
+[data-theme='cyberpunk'] .range::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--accent-2), var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+[data-theme='cyberpunk'] .range::-webkit-slider-thumb {
+  border-radius: 1px;
+  width: 8px;
+}
+[data-theme='cyberpunk'] .empty__title {
+  text-shadow: 2px 0 rgba(var(--accent-2-rgb), 0.45), -2px 0 rgba(var(--accent-rgb), 0.35);
+}
+[data-theme='cyberpunk'] .art.is-generated {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.25) 0 2px, transparent 2px 4px),
+    conic-gradient(from var(--art-angle), var(--accent), var(--bg-raised), var(--accent-2), var(--accent));
+}
+
+/* ── Minimal Luxury ── */
+[data-theme='minimal'] .wordmark {
+  letter-spacing: 0.34em;
+  font-size: 0.875rem;
+}
+[data-theme='minimal'] .play-btn {
+  background: var(--accent);
+  color: #141518;
+}
+[data-theme='minimal'] .btn--primary {
+  background: var(--accent);
+  color: #141518;
+}
+[data-theme='minimal'] .vis-item.is-active svg,
+[data-theme='minimal'] .icon-btn.toggle[aria-pressed='true'],
+[data-theme='minimal'] .pl-row.is-current .pl-row__title {
+  color: var(--accent-2);
+}
+[data-theme='minimal'] .status-chip[data-status='playing'] {
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+[data-theme='minimal'] .range::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--line-strong) var(--fill));
+}
+[data-theme='minimal'] .range {
+  --track: 2px;
+}
+[data-theme='minimal'] .empty__title {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+[data-theme='minimal'] .art.is-generated {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(255, 255, 255, 0.35) 35% 36%, transparent 37%),
+    linear-gradient(var(--art-angle), #2a2b30, #1c1d21);
+}
+[data-theme='minimal'] .badge {
+  color: #141518;
+}

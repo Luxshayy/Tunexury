@@ -1,0 +1,22 @@
+{
+  "name": "tunexury",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "TUNEXURY - immersive audio visualization studio",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/michroma": "^5.3.1",
+    "gsap": "^3.15.1",
+    "lucide": "^1.91.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
