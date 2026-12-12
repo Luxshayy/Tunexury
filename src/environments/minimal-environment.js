@@ -157,6 +157,12 @@ export class MinimalEnvironment {
     this.camera.lookAt(this.target);
   }
 
+  /** Backdrop only: the theme's atmosphere behind an active visualizer. */
+  renderBackdrop(renderer) {
+    renderer.clear();
+    renderer.render(this.backdrop.scene, this.backdrop.camera);
+  }
+
   render(renderer) {
     renderer.clear();
     renderer.render(this.backdrop.scene, this.backdrop.camera);

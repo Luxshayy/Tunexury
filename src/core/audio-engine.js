@@ -1,3 +1,5 @@
+import { AudioAnalyzer } from './audio-analyzer.js';
+
 /**
  * AudioEngine — the one and only Web Audio graph in TUNEXURY.
  *
@@ -13,6 +15,8 @@
  *  - The recording tap also sits before the gain: exported videos keep full-level
  *    audio regardless of the monitor volume. It is created only when requested.
  *  - All analysis buffers are allocated once and reused every frame.
+ *  - One AudioAnalyzer (bands, spectrum, waveform, beats) runs once per frame via
+ *    analyze(); every visualizer reads that same result object.
  */
 export class AudioEngine {
   constructor(mediaElement) {
@@ -22,6 +26,8 @@ export class AudioEngine {
     this.analyser = null;
     this.output = null;
     this.recordDestination = null;
+    this.analyzer = null;
+    this._analysisOptions = {};
     this.frequencyData = null; // Uint8Array, frequencyBinCount
     this.waveformData = null; // Uint8Array, fftSize
     this._volume = 1;
@@ -51,7 +57,8 @@ export class AudioEngine {
     const source = ctx.createMediaElementSource(this.el);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.78;
+    // Light native smoothing; the AudioAnalyzer applies user-configurable smoothing on top.
+    analyser.smoothingTimeConstant = 0.5;
     analyser.minDecibels = -90;
     analyser.maxDecibels = -12;
 
@@ -69,6 +76,8 @@ export class AudioEngine {
     this.frequencyData = new Uint8Array(analyser.frequencyBinCount);
     this.waveformData = new Uint8Array(analyser.fftSize);
     this.waveformData.fill(128);
+    this.analyzer = new AudioAnalyzer(analyser, ctx.sampleRate);
+    this.analyzer.setOptions(this._analysisOptions);
 
     ctx.addEventListener('statechange', () => this._emit('statechange', ctx.state));
     this._emit('ready', ctx);
@@ -88,6 +97,25 @@ export class AudioEngine {
     if (!this.output) return;
     const target = this._muted ? 0 : this._volume * this._volume; // perceptual curve
     this.output.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+  }
+
+  /** Sensitivity / smoothing / per-band gains for the shared analysis. */
+  setAnalysisOptions(opts) {
+    this._analysisOptions = { ...this._analysisOptions, ...opts };
+    if (this.analyzer) this.analyzer.setOptions(this._analysisOptions);
+  }
+
+  /**
+   * One shared analysis pass per frame. Returns null until the graph exists.
+   * `active` = audio is actually playing; when false, values decay to rest.
+   */
+  analyze(dt, active) {
+    return this.analyzer ? this.analyzer.update(dt, active) : null;
+  }
+
+  /** Latest analysis without running a new pass (for UI meters). */
+  get analysis() {
+    return this.analyzer ? this.analyzer.analysis : null;
   }
 
   /** Fills and returns the shared frequency buffer (0–255 per bin). */

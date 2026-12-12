@@ -50,6 +50,7 @@ function boot() {
     palettes: saved.palettes,
     visualizer: saved.visualizer,
     visual: saved.visual,
+    vis: saved.vis,
     recording: RecordingState.IDLE,
     settingsOpen: !isOverlayLayout(),
     playlistOpen: false,
@@ -69,7 +70,7 @@ function boot() {
 
   let viz;
   try {
-    viz = new VisualizationManager({ canvas: document.getElementById('gl'), store, engine });
+    viz = new VisualizationManager({ canvas: document.getElementById('gl'), store, engine, notify });
   } catch (err) {
     console.error(err);
     store.set({ renderError: 'WebGL is unavailable, so visuals are off. Playback still works.' });
@@ -80,7 +81,7 @@ function boot() {
   new Navigation({ store, themes, app });
   new PlayerControls({ root: document.getElementById('player'), store, player });
   new Playlist({ root: document.getElementById('playlist'), store, player });
-  new SettingsPanel({ root: document.getElementById('settings-body'), store, themes, settings, notify, viz });
+  new SettingsPanel({ root: document.getElementById('settings-body'), store, themes, settings, notify, viz, engine });
   bindUpload({ player, store });
   bindShortcuts({ store, player, themes, themeOrder: THEME_ORDER });
 

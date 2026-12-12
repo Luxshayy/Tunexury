@@ -31,7 +31,7 @@ export class Navigation {
     store.subscribe(['status', 'error'], (s) => this._renderStatus(s), { immediate: true });
     store.subscribe(['visualizer'], (s) => this._renderVisualizer(s), { immediate: true });
     store.subscribe(['theme'], (s) => this._renderTheme(s), { immediate: true });
-    store.subscribe(['status', 'visualizer', 'theme', 'renderError'], (s) => this._renderNote(s), { immediate: true });
+    store.subscribe(['renderError'], (s) => this._renderNote(s), { immediate: true });
     store.subscribe(['settingsOpen', 'playlistOpen'], (s) => this._renderPanels(s), { immediate: true });
   }
 
@@ -122,23 +122,11 @@ export class Navigation {
     chip.title = s.status === Status.ERROR && s.error ? s.error : '';
   }
 
-  /** Honest note about the active mode while its renderer is still being built. */
+  /** Stage note: only used for rendering problems (WebGL loss, unsupported features). */
   _renderNote(s) {
     const note = this.$('stage-note');
-    const text = this.$('stage-note-text');
-    const v = getVisualizer(s.visualizer);
-    if (s.renderError) {
-      text.textContent = s.renderError;
-      note.hidden = false;
-      return;
-    }
-    if (s.status === Status.EMPTY || v.module) {
-      note.hidden = true;
-      return;
-    }
-    const theme = THEMES[s.theme].name;
-    text.textContent = `${v.name} is still being built. Until it ships, the ${theme} environment reacts to your track.`;
-    note.hidden = false;
+    note.hidden = !s.renderError;
+    if (s.renderError) this.$('stage-note-text').textContent = s.renderError;
   }
 
   /* ── Top bar actions ── */

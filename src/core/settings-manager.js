@@ -1,4 +1,5 @@
 import { THEMES } from '../themes/index.js';
+import { VISUALIZER_IDS, defaultVisSettings, sanitizeVisSettings } from '../visualizers/registry.js';
 
 const SETTINGS_KEY = 'tunexury:settings:v1';
 const PRESETS_KEY = 'tunexury:presets:v1';
@@ -8,6 +9,11 @@ export const DEFAULT_VISUAL = Object.freeze({
   speed: 1.0, // 0.2 – 2.5
   density: 1.0, // 0.25 – 1.5
   quality: 'balanced', // performance | balanced | high
+  // Audio response (Phase 2): shared by every visualizer.
+  smoothing: 0.55, // 0 – 0.95
+  bassGain: 1.0, // 0 – 2
+  midGain: 1.0, // 0 – 2
+  trebleGain: 1.0, // 0 – 2
 });
 
 export const QUALITY_PRESETS = Object.freeze({
@@ -22,6 +28,7 @@ export function defaultPersisted() {
     palettes: { cosmic: 'nebula', cyberpunk: 'neon-grid', minimal: 'graphite' },
     visualizer: 'particles',
     visual: { ...DEFAULT_VISUAL },
+    vis: defaultVisSettings(),
     volume: 0.8,
     repeat: 'off',
     shuffle: false,
@@ -63,16 +70,21 @@ function sanitize(data) {
     speed: clamp(v.speed, 0.2, 2.5, 1),
     density: clamp(v.density, 0.25, 1.5, 1),
     quality: QUALITY_PRESETS[v.quality] ? v.quality : 'balanced',
+    smoothing: clamp(v.smoothing, 0, 0.95, DEFAULT_VISUAL.smoothing),
+    bassGain: clamp(v.bassGain, 0, 2, 1),
+    midGain: clamp(v.midGain, 0, 2, 1),
+    trebleGain: clamp(v.trebleGain, 0, 2, 1),
   };
+  out.vis = sanitizeVisSettings(out.vis);
   out.volume = clamp(out.volume, 0, 1, 0.8);
   if (!['off', 'all', 'one'].includes(out.repeat)) out.repeat = 'off';
   out.shuffle = !!out.shuffle;
-  if (!['particles', 'spectrum', 'tunnel', 'fluid'].includes(out.visualizer)) out.visualizer = d.visualizer;
+  if (!VISUALIZER_IDS.includes(out.visualizer)) out.visualizer = d.visualizer;
   return out;
 }
 
 /**
- * Persists the user's environment (theme, palettes, visualizer, visual settings,
+ * Persists the user's environment (theme, palettes, visualizer, visual + per-mode settings,
  * volume, repeat/shuffle) and named presets in localStorage.
  */
 export class SettingsManager {
@@ -83,17 +95,17 @@ export class SettingsManager {
 
   /** Keep storage in sync with the store (debounced). */
   bind(store) {
-    store.subscribe(['theme', 'palettes', 'visualizer', 'visual', 'volume', 'repeat', 'shuffle'], (s) => {
+    store.subscribe(['theme', 'palettes', 'visualizer', 'visual', 'vis', 'volume', 'repeat', 'shuffle'], (s) => {
       this.data = sanitize({
         theme: s.theme, palettes: s.palettes, visualizer: s.visualizer,
-        visual: s.visual, volume: s.volume, repeat: s.repeat, shuffle: s.shuffle,
+        visual: s.visual, vis: s.vis, volume: s.volume, repeat: s.repeat, shuffle: s.shuffle,
       });
       clearTimeout(this._timer);
       this._timer = setTimeout(() => writeJSON(SETTINGS_KEY, this.data), 250);
     });
   }
 
-  /* ── Presets: a named snapshot of theme + palette + visualizer + visual settings ── */
+  /* ── Presets: a named snapshot of theme + palette + visualizer + all visual settings ── */
 
   listPresets() {
     const list = readJSON(PRESETS_KEY, []);
@@ -113,6 +125,7 @@ export class SettingsManager {
       palette: state.palettes[state.theme],
       visualizer: state.visualizer,
       visual: { ...state.visual },
+      vis: JSON.parse(JSON.stringify(state.vis)),
     };
     const next = existing ? presets.map((p) => (p.id === existing.id ? preset : p)) : [...presets, preset];
     if (!writeJSON(PRESETS_KEY, next)) throw new Error('Presets could not be saved: browser storage is unavailable.');
@@ -131,7 +144,8 @@ export class SettingsManager {
       palettes: { ...state.palettes, [preset.theme]: preset.palette },
       visualizer: preset.visualizer,
       visual: preset.visual,
+      vis: preset.vis || state.vis, // presets from Phase 1 have no per-mode settings
     });
-    return { theme: clean.theme, palettes: clean.palettes, visualizer: clean.visualizer, visual: clean.visual };
+    return { theme: clean.theme, palettes: clean.palettes, visualizer: clean.visualizer, visual: clean.visual, vis: clean.vis };
   }
 }
