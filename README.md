@@ -55,6 +55,10 @@ npm run preview    # serve the built bundle on http://localhost:4173
 
 TUNEXURY is a static site, so no server is needed.
 
+- **GitHub Pages (set up):** `.github/workflows/deploy.yml` builds and deploys on every push to
+  `main`. In the repository's *Settings › Pages*, set *Source* to **GitHub Actions**. The live site is
+  https://luxshayy.github.io/Tunexury/. The build uses relative asset paths (`base: './'`), so it works
+  from a sub-folder.
 - **Vercel:** import the repository. The framework preset is *Vite*, the build command is
   `npm run build` and the output directory is `dist`.
 - **Netlify, Cloudflare Pages, GitHub Pages or any static host:** run `npm run build` and publish `dist/`.
